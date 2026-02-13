@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dark Web Seminar with Voice - Ruban.M</title>
+    <style>
+        /* --- STYLES --- */
+        body, html {
+            margin: 0; padding: 0; width: 100%; height: 100%;
+            background: #000;
+            overflow: hidden;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            color: #e0e0e0;
+            user-select: none;
+        }
+
+        #cinema { display: block; width: 100%; height: 100%; filter: contrast(1.1) brightness(1.1); }
+        #overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: linear-gradient(rgba(0, 0, 0, 0) 50%, rgba(0, 0, 0, 0.4) 50%);
+            background-size: 100% 4px; pointer-events: none; z-index: 10;
+        }
+
+        #hud {
+            position: absolute; bottom: 25%; left: 10%; width: 80%;
+            text-shadow: 0 0 8px rgba(0, 255, 65, 0.5); z-index: 20; pointer-events: none;
+        }
+
+        h1 {
+            font-size: 3rem; margin: 0; text-transform: uppercase; letter-spacing: 4px;
+            background: rgba(0, 0, 0, 0.8); display: inline-block; padding: 0 20px;
+            border-left: 8px solid #00ff41; font-weight: 800; color: #fff;
+            text-shadow: 0 0 15px #00ff41;
+        }
+
+        #typewriter {
+            font-size: 1.4rem; margin-top: 15px; background: rgba(0, 0, 0, 0.85);
+            padding: 20px; min-height: 3.5rem; border-left: 3px solid #555;
+            line-height: 1.6; color: #ccc; text-align: left;
+        }
+
+        /* CONTROLS */
+        #video-controls {
+            position: absolute; bottom: 20px; left: 0; width: 100%;
+            display: flex; align-items: center; padding: 0 20px; box-sizing: border-box; z-index: 100;
+            background: linear-gradient(to top, rgba(0,0,0,0.95), transparent);
+        }
+        #scrubber {
+            -webkit-appearance: none; width: 100%; height: 8px; background: #333;
+            outline: none; cursor: pointer;
+        }
+        #scrubber::-webkit-slider-thumb {
+            -webkit-appearance: none; width: 20px; height: 20px; background: #00ff41;
+            cursor: pointer; border-radius: 50%; box-shadow: 0 0 15px #00ff41;
+        }
+        #pause-indicator {
+            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            font-size: 5rem; color: #ff3333; border: 5px solid #ff3333;
+            padding: 20px; background: rgba(0,0,0,0.9); display: none;
+            z-index: 100; pointer-events: none; font-weight: bold;
+        }
+        #slide-counter {
+            position: absolute; top: 20px; right: 20px; font-family: monospace; color: #666; z-index: 20;
+        }
+
+        /* VOICE BUTTON */
+        #voice-btn {
+            position: fixed; bottom: 40px; right: 40px; z-index: 150;
+            background: #333; border: 2px solid #00ff41; color: #fff;
+            width: 60px; height: 60px; border-radius: 50%; cursor: pointer;
+            font-size: 24px; display: flex; justify-content: center; align-items: center;
+            box-shadow: 0 0 15px rgba(0,255,65,0.2); transition: 0.3s;
+        }
+        #voice-btn.active { background: #00ff41; color: #000; box-shadow: 0 0 25px #00ff41; }
+        #voice-btn:hover { transform: scale(1.1); }
+    </style>
+</head>
+<body>
+
+    <div id="overlay"></div>
+    <canvas id="cinema"></canvas>
+    <div id="pause-indicator">PAUSED</div>
+    <div id="slide-counter">01 / 50</div>
+    <button id="voice-btn" onclick="toggleVoice()" title="Toggle Voice">🔇</button>
+    
+    <div id="hud">
+        <h1 id="slide-title">INIT</h1>
+        <div id="typewriter"></div>
+    </div>
+    
+    <div id="video-controls">
+        <input type="range" min="0" max="100" value="0" step="0.1" id="scrubber">
+    </div>
+
+    <script>
+        // --- SEMINAR CONTENT (DEEP DIVE) ---
+        const scenes = [
+            // --- INTRO ---
+            { t: "The Presentation by", s: "Ruban.M", e: "credits", duration: 600 },
+            { t: "Topic: The Dark Web", s: "A Deep Dive into Anonymity, Technology, and Risks.", e: "matrix", duration: 400 },
+            { t: "Definition", s: "The Dark Web is a portion of the internet that is intentionally hidden and inaccessible through standard web browsers.", e: "network", duration: 400 },
+            
+            // --- HISTORY (Deep Context) ---
+            { t: "Origins: ARPANET", s: "In the 1960s, the U.S. government created ARPANET. This laid the foundation for the decentralized internet.", e: "timeline", duration: 400 },
+            { t: "Origins: The Onion Router", s: "In the mid-1990s, the U.S. Naval Research Laboratory developed 'Onion Routing' to protect U.S. intelligence communications.", e: "timeline", duration: 400 },
+            { t: "2002: The Tor Project", s: "The Tor network was released to the public, allowing anyone to use the technology for privacy.", e: "sphere", duration: 400 },
+            { t: "2011: The Silk Road", s: "Ross Ulbricht launched the first major anonymous marketplace, proving the concept of dark web commerce.", e: "crypto", duration: 400 },
+            { t: "Modern Era", s: "Today, the Dark Web is used by whistleblowers, journalists, activists, and unfortunately, criminals.", e: "wave", duration: 400 },
+
+            // --- ARCHITECTURE (Technical Detail) ---
+            { t: "How Tor Works", s: "Tor routes your traffic through a worldwide network of thousands of relays run by volunteers.", e: "tunnel", duration: 400 },
+            { t: "Node 1: The Guard", s: "The Entry Node. It knows your IP address, but it does not know the destination or the content of your data.", e: "sphere", duration: 400 },
+            { t: "Node 2: The Middle", s: "The Middle Relay. It knows nothing about you or the destination. It only passes the encrypted packet forward.", e: "vortex", duration: 400 },
+            { t: "Node 3: The Exit", s: "The Exit Node. It knows the destination website but does not know who you are.", e: "glitch", duration: 400 },
+            { t: "The Encryption Layers", s: "Data is encrypted in multiple layers, like an onion. Each node decrypts only one layer to find the next step.", e: "lock", duration: 500 },
+            
+            // --- ENCRYPTION DEEP DIVE ---
+            { t: "End-to-End Encryption", s: "Without HTTPS (End-to-End encryption), the Exit Node can see your data (passwords, messages).", e: "pulse", duration: 500 },
+            { t: "Perfect Forward Secrecy", s: "If a key is compromised in the future, past communications remain secure due to unique session keys.", e: "lock", duration: 500 },
+
+            // --- CURRENCY & COMMERCE ---
+            { t: "The Role of Cryptocurrency", s: "Traditional banks require identity. The Dark Web relies on cryptocurrencies for anonymity.", e: "crypto", duration: 400 },
+            { t: "Bitcoin: The Traceable Ledger", s: "Bitcoin is NOT anonymous. Transactions are public on the blockchain. 'Mixers' are used to obscure trails.", e: "crypto", duration: 400 },
+            { t: "Monero (XMR)", s: "Considered the true privacy coin. It uses ring signatures to hide the sender, receiver, and amount.", e: "crypto", duration: 400 },
+            { t: "Marketplace Escrow", s: "To prevent scams, markets hold funds in 'Escrow'. Sellers are paid only after the buyer confirms receipt.", e: "network", duration: 400 },
+
+            // --- DANGERS (Technical Risks) ---
+            { t: "Risk 1: Exit Node Snooping", s: "Malicious actors run Exit Nodes to capture unencrypted traffic exiting the network.", e: "eye", duration: 500 },
+            { t: "Risk 2: Browser Fingerprinting", s: "Your screen resolution, fonts, and browser version create a unique ID that can track you across sessions.", e: "eye", duration: 500 },
+            { t: "Risk 3: JavaScript Attacks", s: "Malicious JavaScript can force your browser to reveal your real IP address, bypassing Tor.", e: "firewall", duration: 500 },
+            { t: "Risk 4: Malware", s: "Downloads on the Dark Web are often 'droppers' that install ransomware or keyloggers on your machine.", e: "static", duration: 500 },
+            { t: "Risk 5: Phishing", s: "Fake .onion sites designed to look like legitimate markets to steal login credentials.", e: "glitch", duration: 500 },
+
+            // --- LAW ENFORCEMENT ---
+            { t: "Honeypots", s: "Law enforcement agencies create fake sites to attract and identify criminals.", e: "radar", duration: 400 },
+            { t: "Traffic Correlation", s: "If an agency monitors both the entry and exit points, they can match traffic patterns to identify a user.", e: "network", duration: 500 },
+
+            // --- SAFETY & COUNTERMEASURES ---
+            { t: "Countermeasure: Tails OS", s: "The Amnesic Incognito Live System. Runs from USB and wipes all RAM upon shutdown.", e: "dna", duration: 500 },
+            { t: "Countermeasure: NoScript", s: "Disabling JavaScript is the most effective way to prevent code-execution attacks.", e: "firewall", duration: 500 },
+            { t: "Countermeasure: HTTPS Only", s: "Enforcing HTTPS ensures that even if an Exit Node sees the traffic, it cannot read the content.", e: "pulse", duration: 500 },
+            { t: "Countermeasure: PGP Encryption", s: "For communication, use PGP. This encrypts the message content so only the recipient can read it.", e: "lock", duration: 500 },
+
+            // --- ETHICAL USE ---
+            { t: "Whistleblowing", s: "Platforms like SecureDrop allow journalists to receive documents anonymously.", e: "wave", duration: 400 },
+            { t: "Censorship Circumvention", s: "In countries with heavy internet censorship, Tor allows access to uncensored information.", e: "tunnel", duration: 400 },
+
+            // --- CONCLUSION ---
+            { t: "Summary", s: "The Dark Web is a tool. It provides vital privacy for activists, but harbors significant risks for the unprepared.", e: "sphere", duration: 500 },
+            { t: "Golden Rules", s: "1. Never use real identity. 2. Use HTTPS. 3. Disable Scripts. 4. Use a VM.", e: "lock", duration: 500 },
+            { t: "Thank You", s: "Questions? - Presented by Ruban.M", e: "loader", duration: 600 }
+        ];
+
+        // --- ENGINE STATE ---
+        const canvas = document.getElementById('cinema');
+        const ctx = canvas.getContext('2d');
+        let width, height, time = 0;
+        let slideIdx = 0, autoPlay = true, lastChange = 0, voiceEnabled = false;
+        
+        let targetText = "", currentText = "", charIdx = 0;
+        
+        // Animation Data Containers
+        let particles = [], nodes = [], dataBlocks = [];
+        
+        // --- INIT ---
+        function init() {
+            resize();
+            window.addEventListener('resize', resize);
+            
+            // Controls
+            canvas.addEventListener('touchstart', togglePause);
+            canvas.addEventListener('click', togglePause);
+            document.addEventListener('keydown', (e) => { if(e.code==='Space') togglePause(); });
+
+            // Scrubber
+            const scrubber = document.getElementById('scrubber');
+            scrubber.addEventListener('mousedown', () => { autoPlay = false; });
+            scrubber.addEventListener('touchstart', () => { autoPlay = false; });
+            scrubber.addEventListener('input', (e) => {
+                const val = parseFloat(e.target.value);
+                slideIdx = Math.floor((val / 100) * scenes.length);
+                if(slideIdx >= scenes.length) slideIdx = scenes.length - 1;
+                loadSlide(slideIdx, true);
+            });
+
+            // Init Data
+            initMatrix();
+            initNetwork();
+            initCrypto();
+
+            loop();
+            loadSlide(0);
+        }
+
+        function resize() {
+            width = canvas.width = window.innerWidth;
+            height = canvas.height = window.innerHeight;
+        }
+
+        function togglePause() {
+            autoPlay = !autoPlay;
+            document.getElementById('pause-indicator').style.display = autoPlay ? 'none' : 'block';
+            // Also pause/resume voice
+            if(autoPlay) window.speechSynthesis.resume();
+            else window.speechSynthesis.pause();
+        }
+
+        function toggleVoice() {
+            voiceEnabled = !voiceEnabled;
+            const btn = document.getElementById('voice-btn');
+            if(voiceEnabled) {
+                btn.classList.add('active');
+                btn.innerHTML = '🔊';
+                speakText(scenes[slideIdx].s);
+            } else {
+                btn.classList.remove('active');
+                btn.innerHTML = '🔇';
+                window.speechSynthesis.cancel();
+            }
+        }
+
+        function speakText(text) {
+            if(!voiceEnabled) return;
+            window.speechSynthesis.cancel(); // Stop previous
+            const utterance = new SpeechSynthesisUtterance(text);
+            utterance.rate = 1; // Normal speed
+            utterance.pitch = 1;
+            // Try to select a good voice
+            const voices = window.speechSynthesis.getVoices();
+            // Prefer English voices
+            const engVoice = voices.find(v => v.lang.includes('en'));
+            if(engVoice) utterance.voice = engVoice;
+            
+            window.speechSynthesis.speak(utterance);
+        }
+
+        function loadSlide(idx, instant = false) {
+            slideIdx = idx;
+            const s = scenes[slideIdx];
+            document.getElementById('slide-title').innerText = s.t;
+            document.getElementById('slide-counter').innerText = `${(idx+1).toString().padStart(2,'0')} / ${scenes.length}`;
+            targetText = s.s;
+            
+            if(instant) {
+                currentText = targetText;
+                document.getElementById('typewriter').innerText = currentText;
+                charIdx = targetText.length;
+            } else {
+                charIdx = 0;
+                currentText = "";
+            }
+
+            // Trigger Voice
+            if(voiceEnabled && !instant) {
+                speakText(s.s);
+            }
+
+            document.getElementById('scrubber').value = ((slideIdx) / scenes.length) * 100;
+            lastChange = time;
+            ctx.fillStyle = '#000'; ctx.fillRect(0,0,width,height);
+        }
+
+        // --- ANIMATION DATA INITIALIZERS ---
+        function initMatrix() {
+            particles = [];
+            for(let i=0; i<400; i++) particles.push({
+                x: Math.random()*width, y: Math.random()*height, s: 2+Math.random()*4, c: Math.random()
+            });
+        }
+        function initNetwork() {
+            nodes = [];
+            for(let i=0; i<30; i++) nodes.push({
+                x: Math.random()*width, y: Math.random()*height, vx: (Math.random()-0.5), vy: (Math.random()-0.5)
+            });
+        }
+        function initCrypto() {
+            dataBlocks = [];
+            for(let i=0; i<15; i++) dataBlocks.push({ x: Math.random()*width, y: -100, v: 2+Math.random() });
+        }
+
+        // --- THE RENDER ENGINES ---
+        const engines = {
+            credits: () => {
+                ctx.fillStyle = '#000'; ctx.fillRect(0,0,width,height);
+                const lx = (time * 2) % (width + 200) - 100;
+                const ly = height/2;
+                const grad = ctx.createRadialGradient(lx, ly, 10, lx, ly, 400);
+                grad.addColorStop(0, 'rgba(0, 255, 65, 0.15)'); grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+                ctx.fillStyle = grad; ctx.fillRect(0,0,width,height);
+                ctx.fillStyle = '#fff'; ctx.font = 'bold 70px Courier New';
+                ctx.textAlign = 'center'; ctx.fillText("RUBAN.M", width/2, height/2);
+                ctx.font = '30px Courier New'; ctx.fillText("PRESENTS", width/2, height/2 - 80);
+            },
+            timeline: () => {
+                ctx.strokeStyle = '#444'; ctx.lineWidth = 2;
+                ctx.beginPath(); ctx.moveTo(50, height/2); ctx.lineTo(width-50, height/2); ctx.stroke();
+                const spacing = (width-100) / 12;
+                for(let i=0; i<12; i++) {
+                    ctx.fillStyle = '#00ff41'; ctx.beginPath(); ctx.arc(50 + i*spacing, height/2, 5, 0, Math.PI*2); ctx.fill();
+                    if(i === Math.floor((time/10)%12)) {
+                        ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(50 + i*spacing, height/2, 12, 0, Math.PI*2); ctx.fill();
+                        ctx.font = "14px monospace"; ctx.fillText("EVENT", 50 + i*spacing - 20, height/2 - 30);
+                    }
+                }
+            },
+            matrix: () => {
+                ctx.font = '14px monospace';
+                particles.forEach(p => {
+                    ctx.fillStyle = `rgba(0, 255, 65, ${Math.random()})`;
+                    ctx.fillText(String.fromCharCode(0x30A0+Math.random()*96), p.x, p.y);
+                    p.y += p.s; if(p.y > height) p.y = 0;
+                });
+            },
+            tunnel: () => {
+                ctx.strokeStyle = '#00ff41'; ctx.lineWidth = 2;
+                const cx = width/2, cy = height/2;
+                for(let i=0; i<15; i++) {
+                    let r = (time*4 + i*50) % (Math.max(width,height));
+                    let alpha = 1 - r/1000; if(alpha<0) alpha=0;
+                    ctx.globalAlpha = alpha; ctx.beginPath(); ctx.rect(cx-r/2, cy-r/2, r, r); ctx.stroke();
+                }
+                ctx.globalAlpha = 1;
+            },
+            network: () => {
+                ctx.fillStyle = '#00ff41';
+                nodes.forEach(n => {
+                    n.x += n.vx; n.y += n.vy;
+                    if(n.x<0||n.x>width) n.vx*=-1; if(n.y<0||n.y>height) n.vy*=-1;
+                    ctx.beginPath(); ctx.arc(n.x, n.y, 3, 0, Math.PI*2); ctx.fill();
+                    nodes.forEach(n2 => {
+                        let d = Math.hypot(n.x-n2.x, n.y-n2.y);
+                        if(d<150) {
+                            ctx.strokeStyle = `rgba(0,255,65,${1-d/150})`;
+                            ctx.beginPath(); ctx.moveTo(n.x,n.y); ctx.lineTo(n2.x,n2.y); ctx.stroke();
+                        }
+                    });
+                });
+            },
+            sphere: () => {
+                const cx = width/2, cy = height/2; ctx.fillStyle = '#00ff41';
+                for(let i=0; i<150; i++) {
+                    let theta = Math.random()*Math.PI*2; let phi = Math.random()*Math.PI;
+                    let r = 250;
+                    let x = r * Math.sin(phi)*Math.cos(theta) + cx;
+                    let y = r * Math.sin(phi)*Math.sin(theta) + cy;
+                    ctx.fillRect(x,y,2,2);
+                }
+            },
+            crypto: () => {
+                ctx.strokeStyle = '#ffcc00'; ctx.fillStyle = 'rgba(255, 204, 0, 0.2)';
+                dataBlocks.forEach(b => {
+                    b.y += b.v;
+                    ctx.fillRect(b.x, b.y, 80, 50); ctx.strokeRect(b.x, b.y, 80, 50);
+                    ctx.fillStyle = 'rgba(255,204,0,0.5)';
+                    ctx.fillRect(b.x+5, b.y+10, 40, 2); ctx.fillRect(b.x+5, b.y+20, 60, 2); ctx.fillRect(b.x+5, b.y+30, 30, 2);
+                    if(b.y > height) { b.y = -50; b.x = Math.random()*width; }
+                });
+            },
+            glitch: () => {
+                if(Math.random()>0.85) {
+                    ctx.fillStyle = `rgba(0,255,65,${Math.random()})`;
+                    ctx.fillRect(0, Math.random()*height, width, Math.random()*30);
+                }
+                if(Math.random()>0.9) {
+                    ctx.fillStyle = `rgba(255,0,0,${Math.random()})`;
+                    ctx.fillRect(Math.random()*width, 0, Math.random()*200, height);
+                }
+                ctx.font = '20px monospace'; ctx.fillStyle='#fff';
+                ctx.fillText("SYSTEM WARNING // TRACE DETECTED", Math.random()*width, Math.random()*height);
+            },
+            lock: () => {
+                const cx = width/2, cy = height/2; ctx.strokeStyle = '#00ff41'; ctx.lineWidth = 3;
+                for(let i=0; i<4; i++) {
+                    ctx.save(); ctx.translate(cx,cy); ctx.rotate(time*0.015*(i%2==0?1:-1));
+                    ctx.beginPath(); for(let j=0; j<6; j++) ctx.lineTo(Math.cos(j)*120, Math.sin(j)*120);
+                    ctx.closePath(); ctx.stroke(); ctx.restore();
+                }
+                ctx.font = '60px Arial'; ctx.fillText('🔒', cx-30, cy+20);
+            },
+            vortex: () => {
+                ctx.save(); ctx.translate(width/2, height/2); ctx.rotate(time*0.04);
+                for(let i=0; i<25; i++) {
+                    ctx.strokeStyle = `rgba(0,255,65,${i/25})`; ctx.lineWidth = 2;
+                    ctx.beginPath(); ctx.arc(0,0,i*20, 0, Math.PI*1.5); ctx.stroke();
+                }
+                ctx.restore();
+            },
+            wave: () => {
+                ctx.strokeStyle = '#00ff41'; ctx.lineWidth = 2; ctx.beginPath();
+                for(let x=0; x<width; x++) {
+                    let y = height/2 + Math.sin(x*0.01 + time*0.05)*100 * Math.sin(time*0.02);
+                    if(x===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+                }
+                ctx.stroke();
+            },
+            dna: () => {
+                const cy = height/2;
+                for(let x=0; x<width; x+=30) {
+                    let y1 = Math.sin(x*0.02 + time*0.05)*120; let y2 = Math.cos(x*0.02 + time*0.05)*120;
+                    ctx.strokeStyle = '#00ff41'; ctx.beginPath(); ctx.arc(x, cy+y1, 5, 0, Math.PI*2); ctx.stroke();
+                    ctx.strokeStyle = '#0af'; ctx.beginPath(); ctx.arc(x, cy-y2, 5, 0, Math.PI*2); ctx.stroke();
+                    if(x%120===0) { ctx.strokeStyle='#555'; ctx.beginPath(); ctx.moveTo(x,cy+y1); ctx.lineTo(x,cy-y2); ctx.stroke(); }
+                }
+            },
+            firewall: () => {
+                ctx.strokeStyle = '#ff3333'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(width-150, 0); ctx.lineTo(width-150, height); ctx.stroke();
+                if(Math.random()>0.85) { ctx.fillStyle = '#ff3333'; ctx.fillRect(width-250, Math.random()*height, 100, 15); }
+                if(Math.random()>0.85) { ctx.fillStyle = '#fff'; ctx.fillRect(width-160, Math.random()*height, 10, 10); }
+            },
+            eye: () => {
+                const cx = width/2, cy = height/2;
+                ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(cx, cy, 120, 0, Math.PI*2); ctx.fill();
+                ctx.fillStyle = '#000'; ctx.beginPath(); ctx.arc(cx, cy, 50, 0, Math.PI*2); ctx.fill();
+                ctx.fillStyle = '#ff0000'; ctx.beginPath(); ctx.arc(cx+Math.sin(time*0.03)*15, cy+Math.cos(time*0.03)*15, 15, 0, Math.PI*2); ctx.fill();
+                ctx.strokeStyle = '#000'; ctx.lineWidth = 2;
+                for(let i=0; i<12; i++) {
+                    ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx+Math.cos(i*0.5)*50, cy+Math.sin(i*0.5)*50); ctx.stroke();
+                }
+            },
+            pulse: () => {
+                const cx = width/2, cy = height/2; let r = (time*5)%250;
+                ctx.strokeStyle = `rgba(0,255,65,${1-r/250})`; ctx.lineWidth = 5;
+                ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI*2); ctx.stroke();
+                ctx.font = '30px Arial'; ctx.fillStyle='#fff'; ctx.fillText('SECURE CONNECTION', cx-110, cy+10);
+            },
+            static: () => {
+                for(let i=0; i<1000; i++) {
+                    ctx.fillStyle = `rgba(${Math.random()*255},0,0,0.5)`;
+                    ctx.fillRect(Math.random()*width, Math.random()*height, 5, 5);
+                }
+            },
+            loader: () => {
+                const cx = width/2, cy = height/2; ctx.lineWidth = 5; ctx.strokeStyle = '#00ff41';
+                ctx.beginPath(); ctx.arc(cx, cy, 60, time*0.1, time*0.1 + Math.PI); ctx.stroke();
+                ctx.beginPath(); ctx.arc(cx, cy, 60, time*0.1 + Math.PI, time*0.1 + Math.PI*2); ctx.stroke();
+            }
+        };
+
+        // --- LOOP ---
+        function loop() {
+            requestAnimationFrame(loop); time++;
+
+            if(autoPlay) {
+                const currentDuration = scenes[slideIdx].duration || 400;
+                if(time - lastChange > currentDuration) {
+                    if(slideIdx < scenes.length-1) loadSlide(slideIdx+1);
+                    else autoPlay = false;
+                }
+            }
+
+            if(autoPlay && charIdx < targetText.length && time%3===0) {
+                currentText += targetText[charIdx++];
+                document.getElementById('typewriter').innerText = currentText;
+            }
+
+            ctx.fillStyle = 'rgba(0,0,0,0.2)'; ctx.fillRect(0,0,width,height);
+            const engineKey = scenes[slideIdx].e;
+            if(engines[engineKey]) engines[engineKey]();
+        }
+
+        // Start
+        init();
+    </script>
+</body>
+</html>
